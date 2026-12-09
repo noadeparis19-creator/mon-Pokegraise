@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokégraise</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d62839">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --rouge: #d62839;
+    --rouge-fonce: #8f1522;
+    --ecran: #e9efe3;
+    --encre: #1f2a24;
+    --carte: #ffffff;
+    --trait: #c9d3c0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    background: var(--ecran);
+    color: var(--encre);
+  }
+  header {
+    background: var(--rouge);
+    border-bottom: 6px solid var(--rouge-fonce);
+    padding: 16px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    justify-content: space-between;
+  }
+  header h1 { margin: 0; color: #fff; font-size: 1.8rem; letter-spacing: 0.5px; }
+  .outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  header input[type="search"] {
+    font: inherit;
+    padding: 10px 14px;
+    border: 3px solid var(--rouge-fonce);
+    border-radius: 999px;
+    width: min(260px, 100%);
+    background: #fff;
+  }
+  .bouton {
+    font: inherit;
+    padding: 10px 16px;
+    border: 3px solid var(--rouge-fonce);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--rouge-fonce);
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .bouton.plein { background: var(--rouge-fonce); color: #fff; }
+  .bouton.danger { border-color: #b00020; color: #b00020; }
+  .bouton:disabled { opacity: 0.6; cursor: wait; }
+  .bouton:focus-visible, input:focus-visible { outline: 3px solid #ffd166; }
+  .pseudo { color: #fff; }
+  [hidden] { display: none !important; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  .grille {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 16px;
+  }
+  .carte {
+    background: var(--carte);
+    border: 4px solid var(--rc, var(--trait));
+    border-radius: 14px;
+    padding: 8px;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+  }
+  .carte:hover, .carte:focus-visible { outline: 3px solid var(--rouge); outline-offset: 2px; }
+  [data-rarete="commun"]     { --rc: #9aa5a0; }
+  [data-rarete="peu_commun"] { --rc: #3fa34d; }
+  [data-rarete="rare"]       { --rc: #2f7fd8; }
+  [data-rarete="epique"]     { --rc: #8e44ad; }
+  [data-rarete="legendaire"] { --rc: #f0a500; }
+  .carte[data-rarete="epique"] { box-shadow: 0 0 10px var(--rc); }
+  .carte[data-rarete="legendaire"] { box-shadow: 0 0 16px 2px var(--rc); }
+  .rarete { margin: 4px 0 0; font-size: 0.85rem; font-weight: bold; }
+  .rarete::before {
+    content: "";
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    background: var(--rc, var(--trait));
+    margin-right: 6px;
+  }
+  #dlgFiche { border: 6px solid var(--rc, transparent); }
+  .actions select { font: inherit; padding: 8px 10px; border: 2px solid var(--trait); border-radius: 10px; }
+  .fiche-texte .actions { gap: 14px; }
+  #blocRarete { margin-bottom: 22px; }
+  .fiche-texte .erreur { margin-bottom: 14px; }
+  .photo {
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    background: #dfe7d8;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font-size: 2.4rem;
+    color: #8a9a85;
+  }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .numero { margin: 10px 0 0; font-weight: bold; color: var(--rouge); }
+  .nom { margin: 2px 0 0; overflow-wrap: anywhere; }
+  .message { text-align: center; padding: 40px 0; color: #5d6b58; }
+
+  dialog {
+    border: none;
+    border-radius: 16px;
+    padding: 0;
+    width: min(480px, 92vw);
+    background: var(--carte);
+    color: var(--encre);
+  }
+  dialog::backdrop { background: rgba(20, 30, 24, 0.6); }
+  .contenu { padding: 20px; }
+  .contenu h2 { margin: 0 0 12px; }
+  .champ { display: block; margin: 0 0 12px; font-weight: bold; }
+  .champ input {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    font: inherit;
+    font-weight: normal;
+    padding: 10px 12px;
+    border: 2px solid var(--trait);
+    border-radius: 10px;
+  }
+  .erreur { color: #b00020; margin: 0 0 12px; }
+  .info { color: #2d6a3e; margin: 0 0 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .lien {
+    font: inherit;
+    background: none;
+    border: none;
+    color: var(--rouge-fonce);
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .fiche-photo { aspect-ratio: 4 / 3; background: #111; display: grid; place-items: center; font-size: 4rem; color: #8a9a85; }
+  .fiche-photo img { width: 100%; height: 100%; object-fit: contain; }
+  .fiche-texte { padding: 16px 20px 20px; }
+  .fiche-texte h2 { margin: 0; overflow-wrap: anywhere; }
+  .fiche-texte p { margin: 6px 0 14px; color: #4b5a47; }
+  body.sombre { --ecran: #121b16; --encre: #e8efe6; --carte: #1e2b24; --trait: #3b5244; }
+  body.sombre .message, body.sombre .fiche-texte p, body.sombre .compteur { color: #b9c7b5; }
+  header h1::before {
+    content: ""; display: inline-block; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d6f1ff, #2f9bf0 55%, #1b5fa8);
+    border: 4px solid #fff; box-shadow: 0 0 0 3px var(--rouge-fonce);
+    margin-right: 12px; vertical-align: middle;
+  }
+  .barre { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .barre select { font: inherit; padding: 8px 10px; border: 2px solid var(--trait); border-radius: 10px; background: var(--carte); color: var(--encre); }
+  .barre .bouton { padding: 7px 14px; }
+  .fav { display: flex; gap: 6px; align-items: center; }
+  .compteur { margin: 6px 0 14px; color: #4b5a47; }
+  #ecran { border: 8px solid #3a3f44; border-radius: 18px; padding: 16px; background: var(--ecran); box-shadow: inset 0 0 22px rgba(0,0,0,0.3); }
+  .stats { margin: 4px 0 0; font-size: 0.85rem; }
+  .bouton.actif { background: var(--rouge-fonce); color: #fff; }
+  #blocNom { margin-bottom: 22px; }
+  #selNom { font: inherit; padding: 8px 10px; border: 2px solid var(--trait); border-radius: 10px; width: 180px; max-width: 100%; }
+  #listeClass { padding-left: 22px; line-height: 1.7; }
+  .plus { text-align: center; margin: 18px 0 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pokégraise</h1>
+  <div class="outils">
+    <input id="recherche" type="search" placeholder="Chercher un numéro ou un nom" aria-label="Chercher un numéro ou un nom">
+    <span id="pseudo" class="pseudo" hidden></span>
+    <button id="btnAjouter" class="bouton plein" type="button">Ajouter une photo</button>
+    <button id="btnConnexion" class="bouton" type="button">Se connecter</button>
+    <button id="btnDeconnexion" class="bouton" type="button" hidden>Se déconnecter</button>
+  </div>
+</header>
+
+<main>
+  <div class="barre">
+    <select id="fRarete" aria-label="Filtrer par rareté"><option value="">Toutes les raretés</option><option value="commun">Commun</option><option value="peu_commun">Peu commun</option><option value="rare">Rare</option><option value="epique">Épique</option><option value="legendaire">Légendaire</option></select>
+    <select id="fAuteur" aria-label="Filtrer par ami"><option value="">Tous les amis</option></select>
+    <select id="fTri" aria-label="Trier"><option value="num">Tri : numéro</option><option value="rar">Tri : rareté</option><option value="nom">Tri : nom</option><option value="like">Tri : j'aime</option></select>
+    <label class="fav"><input type="checkbox" id="fFav"> Mes favoris</label>
+    <button id="btnClassement" class="bouton" type="button">Classement</button>
+    <button id="btnInstaller" class="bouton" type="button" hidden>📲 Installer</button>
+    <button id="btnTheme" class="bouton" type="button">🌙 Sombre</button>
+  </div>
+  <p id="compteur" class="compteur"></p>
+  <div id="ecran">
+    <div id="grille" class="grille"></div>
+    <p id="message" class="message" hidden></p>
+  </div>
+  <p class="plus"><button id="btnPlus" class="bouton" type="button" hidden>Afficher plus</button></p>
+</main>
+
+<!-- Fenêtre : connexion / inscription -->
+<dialog id="dlgAuth">
+  <div class="contenu">
+    <h2 id="authTitre">Se connecter</h2>
+    <form id="formAuth">
+      <label class="champ" id="champPseudo" hidden>Pseudo (affiché sous tes photos)
+        <input id="authPseudo" type="text" maxlength="30" autocomplete="nickname">
+      </label>
+      <label class="champ">Adresse e-mail
+        <input id="authEmail" type="email" required autocomplete="email">
+      </label>
+      <label class="champ">Mot de passe (6 caractères minimum)
+        <input id="authMdp" type="password" minlength="6" required autocomplete="current-password">
+      </label>
+      <p id="authErreur" class="erreur" hidden></p>
+      <p id="authInfo" class="info" hidden></p>
+      <div class="actions">
+        <button id="authValider" class="bouton plein" type="submit">Se connecter</button>
+        <button id="authAnnuler" class="bouton" type="button">Annuler</button>
+      </div>
+    </form>
+    <p><button id="authOublie" class="lien" type="button">Mot de passe oublié ?</button></p>
+    <p><button id="authBascule" class="lien" type="button">Pas encore de compte ? Créer un compte</button></p>
+  </div>
+</dialog>
+
+<dialog id="dlgNouveau">
+  <div class="contenu">
+    <h2>Nouveau mot de passe</h2>
+    <form id="formNouveau">
+      <label class="champ">Choisis ton nouveau mot de passe (6 caractères minimum)
+        <input id="nouveauMdp" type="password" minlength="6" required autocomplete="new-password">
+      </label>
+      <p id="nouveauErreur" class="erreur" hidden></p>
+      <div class="actions"><button class="bouton plein" type="submit">Enregistrer</button></div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Fenêtre : ajouter une photo -->
+<dialog id="dlgAjout">
+  <div class="contenu">
+    <h2>Ajouter une photo</h2>
+    <form id="formAjout">
+      <label class="champ">Nom de la photo
+        <input id="ajoutNom" type="text" maxlength="60" required>
+      </label>
+      <label class="champ">Photo
+        <input id="ajoutFichier" type="file" accept="image/*" required>
+      </label>
+      <p id="ajoutErreur" class="erreur" hidden></p>
+      <div class="actions">
+        <button id="ajoutValider" class="bouton plein" type="submit">Envoyer</button>
+        <button id="ajoutAnnuler" class="bouton" type="button">Annuler</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="dlgClass">
+  <div class="contenu">
+    <h2>Classement des amis</h2>
+    <ol id="listeClass"></ol>
+    <button id="classFermer" class="bouton plein" type="button">Fermer</button>
+  </div>
+</dialog>
+
+<!-- Fenêtre : fiche d'une photo -->
+<dialog id="dlgFiche">
+  <div id="fichePhoto" class="fiche-photo"></div>
+  <div class="fiche-texte">
+    <h2 id="ficheTitre"></h2>
+    <p id="ficheAuteur"></p>
+    <p id="ficheRarete" class="rarete"></p>
+    <div class="actions" id="blocReac">
+      <button id="btnLike" class="bouton" type="button"></button>
+      <button id="btnFav" class="bouton" type="button"></button>
+    </div>
+    <div id="blocNom" class="actions" hidden>
+      <label for="selNom">Nom :</label>
+      <input id="selNom" type="text" maxlength="60">
+      <button id="btnNom" class="bouton" type="button">Renommer</button>
+    </div>
+    <div id="blocRarete" class="actions" hidden>
+      <label for="selRarete">Changer la rareté :</label>
+      <select id="selRarete">
+        <option value="commun">Commun</option>
+        <option value="peu_commun">Peu commun</option>
+        <option value="rare">Rare</option>
+        <option value="epique">Épique</option>
+        <option value="legendaire">Légendaire</option>
+      </select>
+      <button id="btnRarete" class="bouton" type="button">Enregistrer</button>
+    </div>
+    <p id="ficheErreur" class="erreur" hidden></p>
+    <div class="actions">
+      <button id="ficheFermer" class="bouton plein" type="button">Fermer</button>
+      <button id="ficheSupprimer" class="bouton danger" type="button" hidden>Supprimer ma photo</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
+<script>
+  // ---------- Connexion à Supabase ----------
+  const SUPABASE_URL = "https://ctxwxiyixqtnrnncdqoe.supabase.co";
+  const SUPABASE_CLE = "sb_publishable_QCfUTdOLVDNLEY9N5NtqDA_bnmY-7of";
+  const BUCKET = "photos";
+  const TAILLE_MAX = 1280; // les photos sont réduites à cette taille avant l'envoi
+
+  let supa = null;
+  try {
+    supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_CLE);
+  } catch (e) {
+    console.error(e);
+  }
+
+  const $ = function (id) { return document.getElementById(id); };
+  let toutes = []; let reactions = []; let limite = 24;      // toutes les photos chargées
+  let utilisateur = null;
+  let modeInscription = false;
+
+  const RARETES = { commun: "Commun", peu_commun: "Peu commun", rare: "Rare", epique: "Épique", legendaire: "Légendaire" };
+  function rareteDe(p) { return RARETES[p.rarete] ? p.rarete : "commun"; }
+
+  function formaterNumero(n) { return "#" + String(n).padStart(3, "0"); }
+
+  function afficherMessage(texte) {
+    $("message").textContent = texte || "";
+    $("message").hidden = !texte;
+  }
+
+  function urlImage(chemin) {
+    return supa.storage.from(BUCKET).getPublicUrl(chemin).data.publicUrl;
+  }
+
+  function creerImage(p) {
+    const img = document.createElement("img");
+    img.src = urlImage(p.image_path);
+    img.alt = p.nom;
+    img.loading = "lazy";
+    img.onerror = function () { this.replaceWith(document.createTextNode("?")); };
+    return img;
+  }
+
+  // ---------- Affichage de la grille ----------
+  function afficher(liste) {
+    const grille = $("grille");
+    grille.innerHTML = "";
+    $("btnPlus").hidden = liste.length <= limite;
+    $("btnPlus").textContent = "Afficher plus (" + (liste.length - limite) + " restantes)";
+    if (toutes.length === 0) {
+      afficherMessage("Il n'y a pas encore de photo. Connecte-toi et ajoute la première !");
+      return;
+    }
+    afficherMessage(liste.length === 0 ? "Aucune photo ne correspond à ta recherche." : "");
+    liste.slice(0, limite).forEach(function (p) {
+      const carte = document.createElement("button");
+      carte.className = "carte";
+      carte.type = "button";
+
+      const cadre = document.createElement("div");
+      cadre.className = "photo";
+      cadre.appendChild(creerImage(p));
+
+      const num = document.createElement("p");
+      num.className = "numero";
+      num.textContent = formaterNumero(p.numero);
+
+      const nom = document.createElement("p");
+      nom.className = "nom";
+      nom.textContent = p.nom;
+
+      carte.dataset.rarete = rareteDe(p);
+      const rar = document.createElement("p");
+      rar.className = "rarete";
+      rar.textContent = RARETES[rareteDe(p)];
+
+      const st = document.createElement("p");
+      st.className = "stats";
+      st.textContent = "♥ " + nbLikes(p) + (aMoi(p, "fav") ? "  ★" : "");
+
+      carte.append(cadre, num, nom, rar, st);
+      carte.addEventListener("click", function () { ouvrirFiche(p); });
+      grille.appendChild(carte);
+    });
+  }
+
+  function nbLikes(p) { return reactions.filter(function (x) { return x.photo_id === p.id && x.type === "like"; }).length; }
+  function aMoi(p, type) {
+    return !!utilisateur && reactions.some(function (x) { return x.photo_id === p.id && x.user_id === utilisateur.id && x.type === type; });
+  }
+
+  function filtrer() {
+    const t = $("recherche").value.trim().toLowerCase().replace("#", "");
+    const fr = $("fRarete").value, fa = $("fAuteur").value, tri = $("fTri").value, fav = $("fFav").checked;
+    const ordre = Object.keys(RARETES);
+    const l = toutes.filter(function (p) {
+      return (p.nom.toLowerCase().includes(t) || p.auteur.toLowerCase().includes(t) ||
+              String(p.numero).padStart(3, "0").includes(t) || String(p.numero) === t) &&
+             (!fr || rareteDe(p) === fr) && (!fa || p.auteur === fa) && (!fav || aMoi(p, "fav"));
+    });
+    if (tri === "rar") l.sort(function (a, b) { return ordre.indexOf(rareteDe(b)) - ordre.indexOf(rareteDe(a)) || a.numero - b.numero; });
+    else if (tri === "nom") l.sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); });
+    else if (tri === "like") l.sort(function (a, b) { return nbLikes(b) - nbLikes(a) || a.numero - b.numero; });
+    const lg = toutes.filter(function (p) { return rareteDe(p) === "legendaire"; }).length;
+    $("compteur").textContent = l.length + " photo(s) affichée(s) sur " + toutes.length + " · " + lg + " légendaire(s)";
+    afficher(l);
+  }
+
+  async function charger() {
+    if (!supa) { afficherMessage("Impossible de contacter la base de données."); return; }
+    const rs = await Promise.all([supa.from("photos").select("*").order("id", { ascending: true }), supa.from("reactions").select("*")]);
+    const r = rs[0];
+    reactions = rs[1].error ? [] : rs[1].data;
+    if (r.error) {
+      afficherMessage("Impossible de charger les photos. Réessaie dans un instant.");
+      return;
+    }
+    toutes = r.data;
+    // Numéros dans l'ordre, sans trou : #001, #002, #003…
+    toutes.forEach(function (p, i) { p.numero = i + 1; });
+    const choix = $("fAuteur").value;
+    const noms = Array.from(new Set(toutes.map(function (p) { return p.auteur; }))).sort();
+    $("fAuteur").innerHTML = '<option value="">Tous les amis</option>';
+    noms.forEach(function (n) { const o = document.createElement("option"); o.value = n; o.textContent = n; $("fAuteur").appendChild(o); });
+    $("fAuteur").value = noms.includes(choix) ? choix : "";
+    filtrer();
+  }
+
+  let ficheCourante = null;
+
+  function ouvrirFiche(p) {
+    ficheCourante = p;
+    $("ficheErreur").hidden = true;
+    $("ficheSupprimer").hidden = !(utilisateur && p.user_id === utilisateur.id);
+    $("ficheSupprimer").disabled = false;
+    const proprio = !!(utilisateur && p.user_id === utilisateur.id);
+    $("dlgFiche").dataset.rarete = rareteDe(p);
+    $("ficheRarete").textContent = RARETES[rareteDe(p)];
+    $("blocRarete").hidden = !proprio;
+    $("selRarete").value = rareteDe(p);
+    $("btnRarete").disabled = false;
+    $("blocNom").hidden = !proprio;
+    $("selNom").value = p.nom;
+    majReactions(p);
+    const cadre = $("fichePhoto");
+    cadre.innerHTML = "";
+    cadre.appendChild(creerImage(p));
+    $("ficheTitre").textContent = formaterNumero(p.numero) + " · " + p.nom;
+    $("ficheAuteur").textContent = "Ajoutée par " + p.auteur;
+    $("dlgFiche").showModal();
+  }
+
+  // ---------- Compte ----------
+  function majBarre() {
+    const connecte = !!utilisateur;
+    $("btnConnexion").hidden = connecte;
+    $("btnDeconnexion").hidden = !connecte;
+    $("pseudo").hidden = !connecte;
+    if (connecte) {
+      const meta = utilisateur.user_metadata || {};
+      $("pseudo").textContent = meta.pseudo || utilisateur.email;
+    }
+  }
+
+  function reglerModeAuth(inscription) {
+    modeInscription = inscription;
+    $("authTitre").textContent = inscription ? "Créer un compte" : "Se connecter";
+    $("authValider").textContent = inscription ? "Créer mon compte" : "Se connecter";
+    $("champPseudo").hidden = !inscription;
+    $("authOublie").hidden = inscription;
+    $("authPseudo").required = inscription;
+    $("authMdp").autocomplete = inscription ? "new-password" : "current-password";
+    $("authBascule").textContent = inscription
+      ? "J'ai déjà un compte : me connecter"
+      : "Pas encore de compte ? Créer un compte";
+    $("authErreur").hidden = true;
+    $("authInfo").hidden = true;
+  }
+
+  function ouvrirAuth(inscription) {
+    reglerModeAuth(inscription);
+    $("dlgAuth").showModal();
+  }
+
+  function traduireErreur(m) {
+    const t = (m || "").toLowerCase();
+    if (t.includes("invalid login")) return "E-mail ou mot de passe incorrect.";
+    if (t.includes("already registered")) return "Cette adresse e-mail a déjà un compte. Connecte-toi.";
+    if (t.includes("password")) return "Le mot de passe doit contenir au moins 6 caractères.";
+    if (t.includes("rate limit")) return "Trop d'essais. Attends quelques minutes puis réessaie.";
+    if (t.includes("not confirmed")) return "Confirme d'abord ton adresse e-mail grâce au message reçu.";
+    return "Une erreur est survenue. Réessaie.";
+  }
+
+  $("formAuth").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("authErreur").hidden = true;
+    $("authInfo").hidden = true;
+    $("authValider").disabled = true;
+    const email = $("authEmail").value.trim();
+    const mdp = $("authMdp").value;
+    try {
+      if (modeInscription) {
+        const pseudo = $("authPseudo").value.trim();
+        const r = await supa.auth.signUp({ email: email, password: mdp, options: { data: { pseudo: pseudo } } });
+        if (r.error) throw r.error;
+        if (!r.data.session) {
+          $("authInfo").textContent = "Compte créé ! Ouvre l'e-mail de confirmation que tu as reçu, puis reviens te connecter.";
+          $("authInfo").hidden = false;
+          return;
+        }
+      } else {
+        const r = await supa.auth.signInWithPassword({ email: email, password: mdp });
+        if (r.error) throw r.error;
+      }
+      $("dlgAuth").close();
+      $("formAuth").reset();
+    } catch (err) {
+      $("authErreur").textContent = traduireErreur(err.message);
+      $("authErreur").hidden = false;
+    } finally {
+      $("authValider").disabled = false;
+    }
+  });
+
+  $("authBascule").addEventListener("click", function () { reglerModeAuth(!modeInscription); });
+  $("authAnnuler").addEventListener("click", function () { $("dlgAuth").close(); });
+  $("btnConnexion").addEventListener("click", function () { ouvrirAuth(false); });
+  $("btnDeconnexion").addEventListener("click", function () { supa.auth.signOut(); });
+
+  // ---------- Ajout d'une photo ----------
+  $("btnAjouter").addEventListener("click", function () {
+    if (!utilisateur) { ouvrirAuth(true); return; }
+    $("ajoutErreur").hidden = true;
+    $("dlgAjout").showModal();
+  });
+  $("ajoutAnnuler").addEventListener("click", function () { $("dlgAjout").close(); });
+
+  async function reduireImage(fichier) {
+    const bmp = await createImageBitmap(fichier, { imageOrientation: "from-image" });
+    const echelle = Math.min(1, TAILLE_MAX / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * echelle);
+    canvas.height = Math.round(bmp.height * echelle);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    return new Promise(function (ok, ko) {
+      canvas.toBlob(function (b) { b ? ok(b) : ko(new Error("conversion")); }, "image/jpeg", 0.82);
+    });
+  }
+
+  $("formAjout").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const erreur = $("ajoutErreur");
+    erreur.hidden = true;
+    const fichier = $("ajoutFichier").files[0];
+    const nom = $("ajoutNom").value.trim();
+    if (!fichier || !nom) return;
+    $("ajoutValider").disabled = true;
+    $("ajoutValider").textContent = "Envoi en cours…";
+    try {
+      let blob;
+      try { blob = await reduireImage(fichier); }
+      catch (x) { throw new Error("Ce fichier n'est pas une image lisible (essaie un JPG ou un PNG)."); }
+
+      const chemin = utilisateur.id + "/" + Date.now() + ".jpg";
+      const up = await supa.storage.from(BUCKET).upload(chemin, blob, { contentType: "image/jpeg" });
+      if (up.error) throw new Error("L'envoi de la photo a échoué. Réessaie.");
+
+      const meta = utilisateur.user_metadata || {};
+      const auteur = (meta.pseudo || utilisateur.email.split("@")[0]).slice(0, 30);
+      const ins = await supa.from("photos").insert({ nom: nom, auteur: auteur, image_path: chemin });
+      if (ins.error) throw new Error("La photo est envoyée mais n'a pas pu être enregistrée. Détail : " + ins.error.message);
+
+      $("dlgAjout").close();
+      $("formAjout").reset();
+      await charger();
+    } catch (err) {
+      erreur.textContent = err.message;
+      erreur.hidden = false;
+    } finally {
+      $("ajoutValider").disabled = false;
+      $("ajoutValider").textContent = "Envoyer";
+    }
+  });
+
+  // ---------- Divers ----------
+  $("ficheFermer").addEventListener("click", function () { $("dlgFiche").close(); });
+
+  $("btnRarete").addEventListener("click", async function () {
+    const p = ficheCourante;
+    if (!p || !utilisateur || p.user_id !== utilisateur.id) return;
+    const erreur = $("ficheErreur");
+    erreur.hidden = true;
+    this.disabled = true;
+    const choix = $("selRarete").value;
+    try {
+      const r = await supa.from("photos").update({ rarete: choix }).eq("id", p.id).select();
+      if (r.error) throw new Error("La modification a échoué. Détail : " + r.error.message);
+      if (!r.data || r.data.length === 0) throw new Error("Tu ne peux modifier que tes propres photos.");
+      p.rarete = choix;
+      $("dlgFiche").dataset.rarete = choix;
+      $("ficheRarete").textContent = RARETES[choix];
+      filtrer();
+    } catch (err) {
+      erreur.textContent = err.message;
+      erreur.hidden = false;
+    } finally {
+      this.disabled = false;
+    }
+  });
+
+  $("ficheSupprimer").addEventListener("click", async function () {
+    const p = ficheCourante;
+    if (!p || !utilisateur || p.user_id !== utilisateur.id) return;
+    if (!confirm("Supprimer définitivement la photo " + formaterNumero(p.numero) + " « " + p.nom + " » ?")) return;
+    const erreur = $("ficheErreur");
+    erreur.hidden = true;
+    this.disabled = true;
+    try {
+      const r = await supa.from("photos").delete().eq("id", p.id).select();
+      if (r.error) throw new Error("La suppression a échoué. Détail : " + r.error.message);
+      if (!r.data || r.data.length === 0) throw new Error("Tu ne peux supprimer que tes propres photos.");
+      // Le fichier image est aussi effacé (si cela échoue, la photo a quand même disparu du Pokégraise)
+      await supa.storage.from(BUCKET).remove([p.image_path]);
+      $("dlgFiche").close();
+      await charger();
+    } catch (err) {
+      erreur.textContent = err.message;
+      erreur.hidden = false;
+      this.disabled = false;
+    }
+  });
+  ["dlgFiche", "dlgAuth", "dlgAjout"].forEach(function (id) {
+    $(id).addEventListener("click", function (e) { if (e.target === this) this.close(); });
+  });
+  function refiltrer() { limite = 24; filtrer(); }
+  $("recherche").addEventListener("input", refiltrer);
+  $("btnPlus").addEventListener("click", function () { limite += 24; filtrer(); });
+
+  // ---------- Réactions, nom, classement, thème ----------
+  function majReactions(p) {
+    $("btnLike").textContent = "♥ J'aime (" + nbLikes(p) + ")";
+    $("btnLike").classList.toggle("actif", aMoi(p, "like"));
+    $("btnFav").textContent = aMoi(p, "fav") ? "★ Dans mes favoris" : "☆ Ajouter aux favoris";
+    $("btnFav").classList.toggle("actif", aMoi(p, "fav"));
+  }
+
+  async function basculer(type) {
+    const p = ficheCourante;
+    if (!p) return;
+    if (!utilisateur) { $("dlgFiche").close(); ouvrirAuth(false); return; }
+    const erreur = $("ficheErreur");
+    erreur.hidden = true;
+    const deja = aMoi(p, type);
+    const r = deja
+      ? await supa.from("reactions").delete().eq("photo_id", p.id).eq("user_id", utilisateur.id).eq("type", type)
+      : await supa.from("reactions").insert({ photo_id: p.id, type: type });
+    if (r.error) { erreur.textContent = "Action impossible. Détail : " + r.error.message; erreur.hidden = false; return; }
+    if (deja) reactions = reactions.filter(function (x) { return !(x.photo_id === p.id && x.user_id === utilisateur.id && x.type === type); });
+    else reactions.push({ photo_id: p.id, user_id: utilisateur.id, type: type });
+    majReactions(p);
+    filtrer();
+  }
+  $("btnLike").addEventListener("click", function () { basculer("like"); });
+  $("btnFav").addEventListener("click", function () { basculer("fav"); });
+
+  $("btnNom").addEventListener("click", async function () {
+    const p = ficheCourante;
+    const n = $("selNom").value.trim();
+    const erreur = $("ficheErreur");
+    if (!p || !utilisateur || p.user_id !== utilisateur.id || !n) return;
+    erreur.hidden = true;
+    this.disabled = true;
+    const r = await supa.from("photos").update({ nom: n }).eq("id", p.id).select();
+    this.disabled = false;
+    if (r.error || !r.data || r.data.length === 0) {
+      erreur.textContent = "La modification a échoué." + (r.error ? " Détail : " + r.error.message : "");
+      erreur.hidden = false;
+      return;
+    }
+    p.nom = n;
+    $("ficheTitre").textContent = formaterNumero(p.numero) + " · " + n;
+    filtrer();
+  });
+
+  $("btnClassement").addEventListener("click", function () {
+    const m = {};
+    toutes.forEach(function (p) {
+      const o = m[p.auteur] || (m[p.auteur] = { n: 0, l: 0, h: 0 });
+      o.n++; o.h += nbLikes(p);
+      if (rareteDe(p) === "legendaire") o.l++;
+    });
+    const liste = $("listeClass");
+    liste.innerHTML = "";
+    Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n || m[b].l - m[a].l; }).forEach(function (nom) {
+      const li = document.createElement("li");
+      li.textContent = nom + " : " + m[nom].n + " photo(s), " + m[nom].l + " légendaire(s), " + m[nom].h + " ♥";
+      liste.appendChild(li);
+    });
+    if (!liste.children.length) liste.textContent = "Aucune photo pour l'instant.";
+    $("dlgClass").showModal();
+  });
+  $("classFermer").addEventListener("click", function () { $("dlgClass").close(); });
+  $("dlgClass").addEventListener("click", function (e) { if (e.target === this) this.close(); });
+
+  ["fRarete", "fAuteur", "fTri", "fFav"].forEach(function (id) { $(id).addEventListener("change", refiltrer); });
+
+  let sombre = false;
+  try {
+    const m = localStorage.getItem("theme");
+    sombre = m ? m === "sombre" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch (e) {}
+  function appliquerTheme() {
+    document.body.classList.toggle("sombre", sombre);
+    $("btnTheme").textContent = sombre ? "☀️ Clair" : "🌙 Sombre";
+  }
+  $("btnTheme").addEventListener("click", function () {
+    sombre = !sombre;
+    appliquerTheme();
+    try { localStorage.setItem("theme", sombre ? "sombre" : "clair"); } catch (e) {}
+  });
+  appliquerTheme();
+
+  $("authOublie").addEventListener("click", async function () {
+    const email = $("authEmail").value.trim();
+    $("authErreur").hidden = true;
+    $("authInfo").hidden = true;
+    if (!email) {
+      $("authErreur").textContent = "Écris d'abord ton adresse e-mail dans la case ci-dessus.";
+      $("authErreur").hidden = false;
+      return;
+    }
+    const r = await supa.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (r.error) { $("authErreur").textContent = traduireErreur(r.error.message); $("authErreur").hidden = false; }
+    else { $("authInfo").textContent = "Si cette adresse a un compte, un e-mail vient d'être envoyé. Clique sur le lien qu'il contient."; $("authInfo").hidden = false; }
+  });
+
+  $("formNouveau").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("nouveauErreur").hidden = true;
+    const r = await supa.auth.updateUser({ password: $("nouveauMdp").value });
+    if (r.error) { $("nouveauErreur").textContent = traduireErreur(r.error.message); $("nouveauErreur").hidden = false; return; }
+    $("dlgNouveau").close();
+    $("formNouveau").reset();
+    history.replaceState(null, "", location.pathname);
+  });
+
+  // Installation comme application
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; $("btnInstaller").hidden = false; });
+  $("btnInstaller").addEventListener("click", async function () {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice;
+    installEvt = null;
+    this.hidden = true;
+  });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+
+  // ---------- Démarrage ----------
+  if (supa) {
+    supa.auth.onAuthStateChange(function (evenement, session) {
+      utilisateur = session ? session.user : null;
+      majBarre();
+      if (evenement === "PASSWORD_RECOVERY") { $("dlgAuth").close(); $("dlgNouveau").showModal(); }
+      if (evenement === "SIGNED_IN" || evenement === "SIGNED_OUT") charger();
+    });
+    supa.auth.getSession().then(function (r) {
+      utilisateur = r.data.session ? r.data.session.user : null;
+      majBarre();
+    });
+  }
+  majBarre();
+  charger();
+</script>
+</body>
+</html>
