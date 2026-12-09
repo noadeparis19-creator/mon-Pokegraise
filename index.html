@@ -149,6 +149,25 @@
   .fiche-texte { padding: 16px 20px 20px; }
   .fiche-texte h2 { margin: 0; overflow-wrap: anywhere; }
   .fiche-texte p { margin: 6px 0 14px; color: #4b5a47; }
+  body.sombre { --ecran: #121b16; --encre: #e8efe6; --carte: #1e2b24; --trait: #3b5244; }
+  body.sombre .message, body.sombre .fiche-texte p, body.sombre .compteur { color: #b9c7b5; }
+  header h1::before {
+    content: ""; display: inline-block; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d6f1ff, #2f9bf0 55%, #1b5fa8);
+    border: 4px solid #fff; box-shadow: 0 0 0 3px var(--rouge-fonce);
+    margin-right: 12px; vertical-align: middle;
+  }
+  .barre { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .barre select { font: inherit; padding: 8px 10px; border: 2px solid var(--trait); border-radius: 10px; background: var(--carte); color: var(--encre); }
+  .barre .bouton { padding: 7px 14px; }
+  .fav { display: flex; gap: 6px; align-items: center; }
+  .compteur { margin: 6px 0 14px; color: #4b5a47; }
+  #ecran { border: 8px solid #3a3f44; border-radius: 18px; padding: 16px; background: var(--ecran); box-shadow: inset 0 0 22px rgba(0,0,0,0.3); }
+  .stats { margin: 4px 0 0; font-size: 0.85rem; }
+  .bouton.actif { background: var(--rouge-fonce); color: #fff; }
+  #blocNom { margin-bottom: 22px; }
+  #selNom { font: inherit; padding: 8px 10px; border: 2px solid var(--trait); border-radius: 10px; width: 180px; max-width: 100%; }
+  #listeClass { padding-left: 22px; line-height: 1.7; }
 </style>
 </head>
 <body>
@@ -165,8 +184,19 @@
 </header>
 
 <main>
-  <div id="grille" class="grille"></div>
-  <p id="message" class="message" hidden></p>
+  <div class="barre">
+    <select id="fRarete" aria-label="Filtrer par rareté"><option value="">Toutes les raretés</option><option value="commun">Commun</option><option value="peu_commun">Peu commun</option><option value="rare">Rare</option><option value="epique">Épique</option><option value="legendaire">Légendaire</option></select>
+    <select id="fAuteur" aria-label="Filtrer par ami"><option value="">Tous les amis</option></select>
+    <select id="fTri" aria-label="Trier"><option value="num">Tri : numéro</option><option value="rar">Tri : rareté</option><option value="nom">Tri : nom</option><option value="like">Tri : j'aime</option></select>
+    <label class="fav"><input type="checkbox" id="fFav"> Mes favoris</label>
+    <button id="btnClassement" class="bouton" type="button">Classement</button>
+    <button id="btnTheme" class="bouton" type="button">🌙 Sombre</button>
+  </div>
+  <p id="compteur" class="compteur"></p>
+  <div id="ecran">
+    <div id="grille" class="grille"></div>
+    <p id="message" class="message" hidden></p>
+  </div>
 </main>
 
 <!-- Fenêtre : connexion / inscription -->
@@ -214,6 +244,14 @@
   </div>
 </dialog>
 
+<dialog id="dlgClass">
+  <div class="contenu">
+    <h2>Classement des amis</h2>
+    <ol id="listeClass"></ol>
+    <button id="classFermer" class="bouton plein" type="button">Fermer</button>
+  </div>
+</dialog>
+
 <!-- Fenêtre : fiche d'une photo -->
 <dialog id="dlgFiche">
   <div id="fichePhoto" class="fiche-photo"></div>
@@ -221,6 +259,15 @@
     <h2 id="ficheTitre"></h2>
     <p id="ficheAuteur"></p>
     <p id="ficheRarete" class="rarete"></p>
+    <div class="actions" id="blocReac">
+      <button id="btnLike" class="bouton" type="button"></button>
+      <button id="btnFav" class="bouton" type="button"></button>
+    </div>
+    <div id="blocNom" class="actions" hidden>
+      <label for="selNom">Nom :</label>
+      <input id="selNom" type="text" maxlength="60">
+      <button id="btnNom" class="bouton" type="button">Renommer</button>
+    </div>
     <div id="blocRarete" class="actions" hidden>
       <label for="selRarete">Changer la rareté :</label>
       <select id="selRarete">
@@ -256,7 +303,7 @@
   }
 
   const $ = function (id) { return document.getElementById(id); };
-  let toutes = [];      // toutes les photos chargées
+  let toutes = []; let reactions = [];      // toutes les photos chargées
   let utilisateur = null;
   let modeInscription = false;
 
@@ -314,24 +361,43 @@
       rar.className = "rarete";
       rar.textContent = RARETES[rareteDe(p)];
 
-      carte.append(cadre, num, nom, rar);
+      const st = document.createElement("p");
+      st.className = "stats";
+      st.textContent = "♥ " + nbLikes(p) + (aMoi(p, "fav") ? "  ★" : "");
+
+      carte.append(cadre, num, nom, rar, st);
       carte.addEventListener("click", function () { ouvrirFiche(p); });
       grille.appendChild(carte);
     });
   }
 
+  function nbLikes(p) { return reactions.filter(function (x) { return x.photo_id === p.id && x.type === "like"; }).length; }
+  function aMoi(p, type) {
+    return !!utilisateur && reactions.some(function (x) { return x.photo_id === p.id && x.user_id === utilisateur.id && x.type === type; });
+  }
+
   function filtrer() {
     const t = $("recherche").value.trim().toLowerCase().replace("#", "");
-    afficher(toutes.filter(function (p) {
-      return p.nom.toLowerCase().includes(t) ||
-             p.auteur.toLowerCase().includes(t) ||
-             String(p.numero).padStart(3, "0").includes(t) || String(p.numero) === t;
-    }));
+    const fr = $("fRarete").value, fa = $("fAuteur").value, tri = $("fTri").value, fav = $("fFav").checked;
+    const ordre = Object.keys(RARETES);
+    const l = toutes.filter(function (p) {
+      return (p.nom.toLowerCase().includes(t) || p.auteur.toLowerCase().includes(t) ||
+              String(p.numero).padStart(3, "0").includes(t) || String(p.numero) === t) &&
+             (!fr || rareteDe(p) === fr) && (!fa || p.auteur === fa) && (!fav || aMoi(p, "fav"));
+    });
+    if (tri === "rar") l.sort(function (a, b) { return ordre.indexOf(rareteDe(b)) - ordre.indexOf(rareteDe(a)) || a.numero - b.numero; });
+    else if (tri === "nom") l.sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); });
+    else if (tri === "like") l.sort(function (a, b) { return nbLikes(b) - nbLikes(a) || a.numero - b.numero; });
+    const lg = toutes.filter(function (p) { return rareteDe(p) === "legendaire"; }).length;
+    $("compteur").textContent = l.length + " photo(s) affichée(s) sur " + toutes.length + " · " + lg + " légendaire(s)";
+    afficher(l);
   }
 
   async function charger() {
     if (!supa) { afficherMessage("Impossible de contacter la base de données."); return; }
-    const r = await supa.from("photos").select("*").order("id", { ascending: true });
+    const rs = await Promise.all([supa.from("photos").select("*").order("id", { ascending: true }), supa.from("reactions").select("*")]);
+    const r = rs[0];
+    reactions = rs[1].error ? [] : rs[1].data;
     if (r.error) {
       afficherMessage("Impossible de charger les photos. Réessaie dans un instant.");
       return;
@@ -339,6 +405,11 @@
     toutes = r.data;
     // Numéros dans l'ordre, sans trou : #001, #002, #003…
     toutes.forEach(function (p, i) { p.numero = i + 1; });
+    const choix = $("fAuteur").value;
+    const noms = Array.from(new Set(toutes.map(function (p) { return p.auteur; }))).sort();
+    $("fAuteur").innerHTML = '<option value="">Tous les amis</option>';
+    noms.forEach(function (n) { const o = document.createElement("option"); o.value = n; o.textContent = n; $("fAuteur").appendChild(o); });
+    $("fAuteur").value = noms.includes(choix) ? choix : "";
     filtrer();
   }
 
@@ -355,6 +426,9 @@
     $("blocRarete").hidden = !proprio;
     $("selRarete").value = rareteDe(p);
     $("btnRarete").disabled = false;
+    $("blocNom").hidden = !proprio;
+    $("selNom").value = p.nom;
+    majReactions(p);
     const cadre = $("fichePhoto");
     cadre.innerHTML = "";
     cadre.appendChild(creerImage(p));
@@ -547,11 +621,96 @@
   });
   $("recherche").addEventListener("input", filtrer);
 
+  // ---------- Réactions, nom, classement, thème ----------
+  function majReactions(p) {
+    $("btnLike").textContent = "♥ J'aime (" + nbLikes(p) + ")";
+    $("btnLike").classList.toggle("actif", aMoi(p, "like"));
+    $("btnFav").textContent = aMoi(p, "fav") ? "★ Dans mes favoris" : "☆ Ajouter aux favoris";
+    $("btnFav").classList.toggle("actif", aMoi(p, "fav"));
+  }
+
+  async function basculer(type) {
+    const p = ficheCourante;
+    if (!p) return;
+    if (!utilisateur) { $("dlgFiche").close(); ouvrirAuth(false); return; }
+    const erreur = $("ficheErreur");
+    erreur.hidden = true;
+    const deja = aMoi(p, type);
+    const r = deja
+      ? await supa.from("reactions").delete().eq("photo_id", p.id).eq("user_id", utilisateur.id).eq("type", type)
+      : await supa.from("reactions").insert({ photo_id: p.id, type: type });
+    if (r.error) { erreur.textContent = "Action impossible. Détail : " + r.error.message; erreur.hidden = false; return; }
+    if (deja) reactions = reactions.filter(function (x) { return !(x.photo_id === p.id && x.user_id === utilisateur.id && x.type === type); });
+    else reactions.push({ photo_id: p.id, user_id: utilisateur.id, type: type });
+    majReactions(p);
+    filtrer();
+  }
+  $("btnLike").addEventListener("click", function () { basculer("like"); });
+  $("btnFav").addEventListener("click", function () { basculer("fav"); });
+
+  $("btnNom").addEventListener("click", async function () {
+    const p = ficheCourante;
+    const n = $("selNom").value.trim();
+    const erreur = $("ficheErreur");
+    if (!p || !utilisateur || p.user_id !== utilisateur.id || !n) return;
+    erreur.hidden = true;
+    this.disabled = true;
+    const r = await supa.from("photos").update({ nom: n }).eq("id", p.id).select();
+    this.disabled = false;
+    if (r.error || !r.data || r.data.length === 0) {
+      erreur.textContent = "La modification a échoué." + (r.error ? " Détail : " + r.error.message : "");
+      erreur.hidden = false;
+      return;
+    }
+    p.nom = n;
+    $("ficheTitre").textContent = formaterNumero(p.numero) + " · " + n;
+    filtrer();
+  });
+
+  $("btnClassement").addEventListener("click", function () {
+    const m = {};
+    toutes.forEach(function (p) {
+      const o = m[p.auteur] || (m[p.auteur] = { n: 0, l: 0, h: 0 });
+      o.n++; o.h += nbLikes(p);
+      if (rareteDe(p) === "legendaire") o.l++;
+    });
+    const liste = $("listeClass");
+    liste.innerHTML = "";
+    Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n || m[b].l - m[a].l; }).forEach(function (nom) {
+      const li = document.createElement("li");
+      li.textContent = nom + " : " + m[nom].n + " photo(s), " + m[nom].l + " légendaire(s), " + m[nom].h + " ♥";
+      liste.appendChild(li);
+    });
+    if (!liste.children.length) liste.textContent = "Aucune photo pour l'instant.";
+    $("dlgClass").showModal();
+  });
+  $("classFermer").addEventListener("click", function () { $("dlgClass").close(); });
+  $("dlgClass").addEventListener("click", function (e) { if (e.target === this) this.close(); });
+
+  ["fRarete", "fAuteur", "fTri", "fFav"].forEach(function (id) { $(id).addEventListener("change", filtrer); });
+
+  let sombre = false;
+  try {
+    const m = localStorage.getItem("theme");
+    sombre = m ? m === "sombre" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch (e) {}
+  function appliquerTheme() {
+    document.body.classList.toggle("sombre", sombre);
+    $("btnTheme").textContent = sombre ? "☀️ Clair" : "🌙 Sombre";
+  }
+  $("btnTheme").addEventListener("click", function () {
+    sombre = !sombre;
+    appliquerTheme();
+    try { localStorage.setItem("theme", sombre ? "sombre" : "clair"); } catch (e) {}
+  });
+  appliquerTheme();
+
   // ---------- Démarrage ----------
   if (supa) {
     supa.auth.onAuthStateChange(function (evenement, session) {
       utilisateur = session ? session.user : null;
       majBarre();
+      if (evenement === "SIGNED_IN" || evenement === "SIGNED_OUT") charger();
     });
     supa.auth.getSession().then(function (r) {
       utilisateur = r.data.session ? r.data.session.user : null;
