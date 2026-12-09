@@ -51,6 +51,7 @@
     cursor: pointer;
   }
   .bouton.plein { background: var(--rouge-fonce); color: #fff; }
+  .bouton.danger { border-color: #b00020; color: #b00020; }
   .bouton:disabled { opacity: 0.6; cursor: wait; }
   .bouton:focus-visible, input:focus-visible { outline: 3px solid #ffd166; }
   .pseudo { color: #fff; }
@@ -197,7 +198,11 @@
   <div class="fiche-texte">
     <h2 id="ficheTitre"></h2>
     <p id="ficheAuteur"></p>
-    <button id="ficheFermer" class="bouton plein" type="button">Fermer</button>
+    <p id="ficheErreur" class="erreur" hidden></p>
+    <div class="actions">
+      <button id="ficheFermer" class="bouton plein" type="button">Fermer</button>
+      <button id="ficheSupprimer" class="bouton danger" type="button" hidden>Supprimer ma photo</button>
+    </div>
   </div>
 </dialog>
 
@@ -293,7 +298,13 @@
     filtrer();
   }
 
+  let ficheCourante = null;
+
   function ouvrirFiche(p) {
+    ficheCourante = p;
+    $("ficheErreur").hidden = true;
+    $("ficheSupprimer").hidden = !(utilisateur && p.user_id === utilisateur.id);
+    $("ficheSupprimer").disabled = false;
     const cadre = $("fichePhoto");
     cadre.innerHTML = "";
     cadre.appendChild(creerImage(p));
@@ -436,6 +447,28 @@
 
   // ---------- Divers ----------
   $("ficheFermer").addEventListener("click", function () { $("dlgFiche").close(); });
+
+  $("ficheSupprimer").addEventListener("click", async function () {
+    const p = ficheCourante;
+    if (!p || !utilisateur || p.user_id !== utilisateur.id) return;
+    if (!confirm("Supprimer définitivement la photo " + formaterNumero(p.id) + " « " + p.nom + " » ?")) return;
+    const erreur = $("ficheErreur");
+    erreur.hidden = true;
+    this.disabled = true;
+    try {
+      const r = await supa.from("photos").delete().eq("id", p.id).select();
+      if (r.error) throw new Error("La suppression a échoué. Détail : " + r.error.message);
+      if (!r.data || r.data.length === 0) throw new Error("Tu ne peux supprimer que tes propres photos.");
+      // Le fichier image est aussi effacé (si cela échoue, la photo a quand même disparu du Pokégraise)
+      await supa.storage.from(BUCKET).remove([p.image_path]);
+      $("dlgFiche").close();
+      await charger();
+    } catch (err) {
+      erreur.textContent = err.message;
+      erreur.hidden = false;
+      this.disabled = false;
+    }
+  });
   ["dlgFiche", "dlgAuth", "dlgAjout"].forEach(function (id) {
     $(id).addEventListener("click", function (e) { if (e.target === this) this.close(); });
   });
@@ -456,4 +489,6 @@
   charger();
 </script>
 </body>
+</html>
+
 </html>
