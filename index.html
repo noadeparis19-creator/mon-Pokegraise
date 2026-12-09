@@ -266,7 +266,7 @@
 
       const num = document.createElement("p");
       num.className = "numero";
-      num.textContent = formaterNumero(p.id);
+      num.textContent = formaterNumero(p.numero);
 
       const nom = document.createElement("p");
       nom.className = "nom";
@@ -283,7 +283,7 @@
     afficher(toutes.filter(function (p) {
       return p.nom.toLowerCase().includes(t) ||
              p.auteur.toLowerCase().includes(t) ||
-             String(p.id).padStart(3, "0").includes(t);
+             String(p.numero).padStart(3, "0").includes(t) || String(p.numero) === t;
     }));
   }
 
@@ -295,6 +295,8 @@
       return;
     }
     toutes = r.data;
+    // Numéros dans l'ordre, sans trou : #001, #002, #003…
+    toutes.forEach(function (p, i) { p.numero = i + 1; });
     filtrer();
   }
 
@@ -308,7 +310,7 @@
     const cadre = $("fichePhoto");
     cadre.innerHTML = "";
     cadre.appendChild(creerImage(p));
-    $("ficheTitre").textContent = formaterNumero(p.id) + " · " + p.nom;
+    $("ficheTitre").textContent = formaterNumero(p.numero) + " · " + p.nom;
     $("ficheAuteur").textContent = "Ajoutée par " + p.auteur;
     $("dlgFiche").showModal();
   }
@@ -451,7 +453,7 @@
   $("ficheSupprimer").addEventListener("click", async function () {
     const p = ficheCourante;
     if (!p || !utilisateur || p.user_id !== utilisateur.id) return;
-    if (!confirm("Supprimer définitivement la photo " + formaterNumero(p.id) + " « " + p.nom + " » ?")) return;
+    if (!confirm("Supprimer définitivement la photo " + formaterNumero(p.numero) + " « " + p.nom + " » ?")) return;
     const erreur = $("ficheErreur");
     erreur.hidden = true;
     this.disabled = true;
@@ -490,5 +492,4 @@
 </script>
 </body>
 </html>
-
 </html>
