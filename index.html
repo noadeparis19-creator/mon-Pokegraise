@@ -420,7 +420,7 @@
       const meta = utilisateur.user_metadata || {};
       const auteur = (meta.pseudo || utilisateur.email.split("@")[0]).slice(0, 30);
       const ins = await supa.from("photos").insert({ nom: nom, auteur: auteur, image_path: chemin });
-      if (ins.error) throw new Error("La photo est envoyée mais n'a pas pu être enregistrée. Réessaie.");
+      if (ins.error) throw new Error("La photo est envoyée mais n'a pas pu être enregistrée. Détail : " + ins.error.message);
 
       $("dlgAjout").close();
       $("formAjout").reset();
