@@ -1,22 +1,206 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mon Pokégraise</title>
-  <style>
-    body { font-family: sans-serif; background: #1a1a2e; color: white; text-align: center; }
-    .grille { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 20px; }
-    .carte { background: #16213e; border-radius: 12px; padding: 12px; width: 150px; }
-    .carte div { background: #0f3460; height: 120px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokégraise</title>
+<style>
+  :root {
+    --rouge: #d62839;
+    --rouge-fonce: #8f1522;
+    --ecran: #e9efe3;
+    --encre: #1f2a24;
+    --carte: #ffffff;
+    --trait: #c9d3c0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    background: var(--ecran);
+    color: var(--encre);
+  }
+  header {
+    background: var(--rouge);
+    border-bottom: 6px solid var(--rouge-fonce);
+    padding: 18px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+  }
+  header h1 { margin: 0; color: #fff; font-size: 1.8rem; letter-spacing: 0.5px; }
+  header input {
+    font: inherit;
+    padding: 10px 14px;
+    border: 3px solid var(--rouge-fonce);
+    border-radius: 999px;
+    width: min(320px, 100%);
+    background: #fff;
+  }
+  header input:focus-visible { outline: 3px solid #ffd166; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  .grille {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 16px;
+  }
+  .carte {
+    background: var(--carte);
+    border: 2px solid var(--trait);
+    border-radius: 14px;
+    padding: 10px;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+  }
+  .carte:hover, .carte:focus-visible { border-color: var(--rouge); outline: none; }
+  .photo {
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    background: #dfe7d8;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font-size: 2.4rem;
+    color: #8a9a85;
+  }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .numero { margin: 10px 0 0; font-weight: bold; color: var(--rouge); }
+  .nom { margin: 2px 0 0; }
+  .vide { text-align: center; padding: 40px 0; color: #5d6b58; }
+
+  dialog {
+    border: none;
+    border-radius: 16px;
+    padding: 0;
+    width: min(520px, 92vw);
+    background: var(--carte);
+  }
+  dialog::backdrop { background: rgba(20, 30, 24, 0.6); }
+  .fiche-photo { aspect-ratio: 4 / 3; background: #dfe7d8; display: grid; place-items: center; font-size: 4rem; color: #8a9a85; }
+  .fiche-photo img { width: 100%; height: 100%; object-fit: contain; background: #111; }
+  .fiche-texte { padding: 16px 20px 20px; }
+  .fiche-texte h2 { margin: 0; }
+  .fiche-texte p { margin: 6px 0 0; color: #4b5a47; }
+  .fermer {
+    font: inherit;
+    margin-top: 14px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 999px;
+    background: var(--rouge);
+    color: #fff;
+    cursor: pointer;
+  }
+  .fermer:focus-visible { outline: 3px solid #ffd166; }
+</style>
 </head>
 <body>
-  <h1>Mon Pokégraise</h1>
-  <div class="grille">
-    <div class="carte"><div>Photo</div><p>#001</p></div>
-    <div class="carte"><div>Photo</div><p>#002</p></div>
-    <div class="carte"><div>Photo</div><p>#003</p></div>
+
+<header>
+  <h1>Pokégraise</h1>
+  <input id="recherche" type="search" placeholder="Chercher un numéro ou un nom" aria-label="Chercher un numéro ou un nom">
+</header>
+
+<main>
+  <div id="grille" class="grille"></div>
+  <p id="vide" class="vide" hidden>Aucune photo ne correspond à ta recherche.</p>
+</main>
+
+<dialog id="fiche">
+  <div id="fichePhoto" class="fiche-photo"></div>
+  <div class="fiche-texte">
+    <h2 id="ficheTitre"></h2>
+    <p id="ficheAuteur"></p>
+    <button class="fermer" id="fermer">Fermer</button>
   </div>
+</dialog>
+
+<script>
+  // ============================================================
+  // TA LISTE DE PHOTOS : une ligne par photo.
+  // "image" = le nom exact du fichier envoyé sur GitHub.
+  // Pour ajouter une photo, copie une ligne et change les valeurs.
+  // ============================================================
+  const photos = [
+    { numero: 1, nom: "Ma première photo", auteur: "Moi",  image: "photo1.jpg" },
+    { numero: 2, nom: "Deuxième photo",    auteur: "Moi",  image: "photo2.jpg" },
+    { numero: 3, nom: "Troisième photo",   auteur: "Moi",  image: "photo3.jpg" }
+  ];
+
+  const grille = document.getElementById("grille");
+  const vide = document.getElementById("vide");
+  const recherche = document.getElementById("recherche");
+  const fiche = document.getElementById("fiche");
+
+  function formaterNumero(n) {
+    return "#" + String(n).padStart(3, "0");
+  }
+
+  function creerImage(p) {
+    const img = document.createElement("img");
+    img.src = p.image;
+    img.alt = p.nom;
+    img.loading = "lazy";
+    // Si la photo est introuvable, on affiche un point d'interrogation
+    img.onerror = function () {
+      this.replaceWith(document.createTextNode("?"));
+    };
+    return img;
+  }
+
+  function afficher(liste) {
+    grille.innerHTML = "";
+    vide.hidden = liste.length > 0;
+    liste.forEach(function (p) {
+      const carte = document.createElement("button");
+      carte.className = "carte";
+      carte.type = "button";
+
+      const cadre = document.createElement("div");
+      cadre.className = "photo";
+      cadre.appendChild(creerImage(p));
+
+      const num = document.createElement("p");
+      num.className = "numero";
+      num.textContent = formaterNumero(p.numero);
+
+      const nom = document.createElement("p");
+      nom.className = "nom";
+      nom.textContent = p.nom;
+
+      carte.append(cadre, num, nom);
+      carte.addEventListener("click", function () { ouvrirFiche(p); });
+      grille.appendChild(carte);
+    });
+  }
+
+  function ouvrirFiche(p) {
+    const cadre = document.getElementById("fichePhoto");
+    cadre.innerHTML = "";
+    cadre.appendChild(creerImage(p));
+    document.getElementById("ficheTitre").textContent = formaterNumero(p.numero) + " · " + p.nom;
+    document.getElementById("ficheAuteur").textContent = "Ajoutée par " + p.auteur;
+    fiche.showModal();
+  }
+
+  document.getElementById("fermer").addEventListener("click", function () { fiche.close(); });
+  fiche.addEventListener("click", function (e) { if (e.target === fiche) fiche.close(); });
+
+  recherche.addEventListener("input", function () {
+    const t = recherche.value.trim().toLowerCase().replace("#", "");
+    const resultat = photos.filter(function (p) {
+      return p.nom.toLowerCase().includes(t) ||
+             String(p.numero).padStart(3, "0").includes(t) ||
+             String(p.numero) === t;
+    });
+    afficher(resultat);
+  });
+
+  afficher(photos);
+</script>
 </body>
 </html>
